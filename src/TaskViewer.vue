@@ -8,10 +8,9 @@ import {ViewerLayout} from '@type32/vertex-plugin/ui'
 import TaskFile from './TaskFile.vue'
 
 const fileName = defineModel<string>('fileName')
-const content = defineModel<string>({default: ''})
 defineModel<boolean>('contentSaved', {default: false})
-defineProps<{ fileId: string, filePath: string, renaming: boolean, session: SessionContext }>()
-const emit = defineEmits<{ rename: [oldName: string] }>()
+defineProps<{ modelValue?: string, fileId: string, filePath: string, renaming: boolean, session: SessionContext }>()
+const emit = defineEmits<{ rename: [oldName: string], 'update:modelValue': [text: string] }>()
 </script>
 
 <template>
@@ -26,6 +25,14 @@ const emit = defineEmits<{ rename: [oldName: string] }>()
     content-max-width="max-w-none"
     @on-rename="(oldName: string) => emit('rename', oldName)"
   >
-    <TaskFile v-model="content" bar :file-id="fileId" :note-path="filePath" :session="session" />
+    <TaskFile
+      :key="fileId"
+      bar
+      :model-value="modelValue"
+      :file-id="fileId"
+      :note-path="filePath"
+      :session="session"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
   </ViewerLayout>
 </template>

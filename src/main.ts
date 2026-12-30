@@ -1,5 +1,5 @@
 import {definePlugin, type SessionContext} from '@type32/vertex-plugin'
-import {getCurrentScope} from 'vue'
+import {onScopeDispose} from 'vue'
 import '@type32/tasks-ui-components/style.css'
 import {watchAlerts} from './alerts'
 import {registerChatTools} from './chatTools'
@@ -8,7 +8,8 @@ import {feedFurball} from './furball'
 import {type Config, setContext} from './context'
 import {rewriteTaskLinks, taskLinkTargets} from './links'
 import './style.css'
-import {makeNoteTask} from './workspace'
+import {notice, prompt} from './prompts'
+import {focusRequest, makeNoteTask, startWorkspaceTasks} from './workspace'
 
 export default definePlugin<Config>({
     setup(ctx) {
@@ -81,11 +82,16 @@ export default definePlugin<Config>({
         // This window's session: the commands' and the Files menu's, and the alerts' workspace.
         let session: SessionContext | undefined
         ctx.onSession((s) => {
+            const store = startWorkspaceTasks(s)
             session = s
-            watchAlerts(ctx, s)
-            // With Furball on: its kitty holds up and lists what's due (in this session's scope, whenever it starts).
-            const scope = getCurrentScope()
-            ctx.whenPlugin('furball', furball => scope?.run(() => feedFurball(ctx, s, furball)))
+            onScopeDispose(() => {
+                if (session !== s) return
+                session = undefined
+                prompt.value = undefined
+                focusRequest.value = undefined
+            })
+            if (s.session.workspaceSession && s.session.rootPath) watchAlerts(ctx, store, s.session.rootPath)
+            ctx.whenPlugin('companion@1', furball => feedFurball(ctx, s, furball))
         })
         registerCommands(ctx, () => session)
         // A note's menu in Files: Make this note a task (a `task:` titled as the note, its body untouched).
@@ -93,10 +99,15 @@ export default definePlugin<Config>({
             id: 'tasks-make',
             items: ({files}) => {
                 const [file] = files
-                if (!session || files.length !== 1 || !file || file.isFolder || file.fileExt !== 'md') return []
+                const owner = session
+                if (!owner || files.length !== 1 || !file || file.isFolder || file.fileExt !== 'md') return []
                 if (file.properties?.task && typeof file.properties.task === 'object') return []
                 const label = ctx.i18n.t('plugins.tasks.makeTask')
-                return [{label, icon: 'i-lucide-list-checks', onSelect: () => makeNoteTask(session!, file, label)}]
+                return [{label, icon: 'i-lucide-list-checks', onSelect: () => {
+                    if (owner === session) return makeNoteTask(owner, file, label).catch(error => {
+                        if (owner === session) notice(label, error)
+                    })
+                }}]
             },
         })
     },

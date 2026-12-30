@@ -34,6 +34,7 @@ A [Vertex](https://github.com/CTRL-Neo-Studios/vertex) plugin for `.task` files,
   one to open its note, or its file at that task.
 - **The Tasks window** (palette: Open Tasks in a window): the panel's list in a small window of its own, which can be
   kept on top. It reaches nothing of the workspace itself: ticks and clicks there are done by the workspace's window.
+  It gets the current agenda when ready. Closing it ends the connection; reopening never repeats a click.
 - **With [Furball](https://github.com/Type-32/vertex-plugin-furball) on:** its kitty holds up what's overdue and due
   today; click it for the list, tick one there to complete it. An alert makes it jump and hold that task up.
 - **In a chat** (with Chat on): the model can list the workspace's tasks (by text, file or dates), and in Suggest or
@@ -49,19 +50,29 @@ A [Vertex](https://github.com/CTRL-Neo-Studios/vertex) plugin for `.task` files,
 - **The palette:** Show Tasks panel; New task… (into the file the settings name, `Inbox.task` by default); and the
   workspace's open tasks, found by their title.
 - **Alerts:** a notification when a task with a due time is due, while Vertex has its workspace open; once each. It
-  asks for the `notifications` permission.
+  asks for the `notifications` permission. Windows share a device-only history keyed by workspace path and task
+  occurrence. A window claims the reminder before notifying; if history is locked or a write fails, the next poll
+  tries again while the reminder is due (ten minutes). A notification failure after a claim isn't retried.
+  History older than two days is pruned on new claims. Older versions' unscoped history stays untouched and
+  doesn't suppress reminders, so a just-sent reminder may appear once more after upgrading.
 - **Bases layouts** (with Bases on): Calendar (Tasks) and Timeline (Tasks) for any base, timed by the properties you
   pick in Configure view (`start`, `end` and `due` by default). Dragging an item writes its note's dates; a click opens
   the note; a double click on an empty day makes a new one with that date.
 
 Settings: the first day of the week, the time zone that decides which day is today, where new tasks go, and alerts.
 
+Tasks reads open tabs before disk, including a title you just typed but haven't saved. Ticking a task in Furball or
+the agenda keeps that title. If the file changes again before an edit can be applied, Tasks reports the conflict
+instead of overwriting newer work. An embed edits the version it displays; a conflicting edit reloads the file.
+
 Notes' tasks are written with Vertex's frontmatter writer (as Bases writes properties); the body isn't touched.
+Undo a change to an open Markdown note in the editor. For changes from the agenda, commands or embeds to `.task`
+files or closed notes, use Files' Undo.
 
 ## Install
 
-Settings → Plugins → Install…, and paste `https://github.com/CTRL-Neo-Studios/vertex-plugin-tasks`. It needs a Vertex
-with plugin windows and chat tools (SDK 1.6.0's contract); an older one refuses its manifest.
+Settings → Plugins → Install…, and paste `https://github.com/CTRL-Neo-Studios/vertex-plugin-tasks`. This source
+version needs Vertex `1.0.0-beta.2` or later for conditional edits, shared updates and window readiness.
 
 ## What it shows of the plugin API
 
@@ -70,7 +81,7 @@ with plugin windows and chat tools (SDK 1.6.0's contract); an older one refuses 
 | A file type with New, a viewer that loads its text, an embed | `src/main.ts`, `src/TaskViewer.vue`, `src/TaskEmbed.vue` | [`ctx.files.type`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxfilestype), [`ctx.views.fileViewer`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxviewsfileviewer), [`ctx.editor.embed`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxeditorembed) |
 | A component library of its own, drawn with Vertex's Nuxt UI | `src/TaskFile.vue`, `@type32/tasks-ui-components` | [Nuxt UI](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/ui.md#nuxt-ui), [Dependencies](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/package.md#dependencies) |
 | Links in its files for backlinks and renames | `src/links.ts` | [`ctx.index.linkExtractor`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxindexlinkextractor) |
-| The workspace's tasks from the index and the files, edits as one undo step, frontmatter written as Obsidian does | `src/workspace.ts` | [The index](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/session.md#sessionindexfiles-sessionindexbypath-sessionindexbyuuid), [`session.files.edit`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/session.md#sessionfilesedit), [`vault`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/session.md#sessionfilesvault) |
+| Workspace changes, pending viewer edits, conditional writes and note frontmatter | `src/workspace.ts`, `src/taskBuffer.ts`, `src/taskEdits.ts` | [`session.index.onChange`, `session.documents` and `vault`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/session.md) |
 | A panel view, an overlay, commands and a palette group | `src/main.ts`, `src/commands.ts`, `src/TasksPanel.vue`, `src/TasksOverlay.vue` | [`ctx.views.panel`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxviewspanel), [`ctx.views.overlay`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxviewsoverlay), [`ctx.commands.register`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxcommandsregister) |
 | An item in Files' menu | `src/main.ts` | [`ctx.files.menuItem`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxfilesmenuitem) |
 | Open and Save dialogs, reading and writing what's picked | `src/commands.ts` (iCalendar) | [`ctx.dialogs`](https://github.com/CTRL-Neo-Studios/vertex/blob/dev/packages/vertex-plugin/docs/context.md#ctxdialogsreadtext-ctxdialogswritetext) |
@@ -82,11 +93,24 @@ with plugin windows and chat tools (SDK 1.6.0's contract); an older one refuses 
 
 ## Develop
 
+Check out `vertex/` (the `t32/refactor/vertex-cordis` sources with the document APIs), `vertex-plugin-tasks/` and
+[`vertex-plugin-furball/`](https://github.com/Type-32/vertex-plugin-furball) side by side. Only Furball's `api/`
+directory is needed: `@type32/vertex-furball-api` is a type-only dev dependency, not part of the bundle.
+Build the local Vertex SDK first so its Vite preset understands the manifest. From Tasks:
+
 ```sh
-bun install
-bun test            # the format's files, notes' tasks, dates, the agenda, alerts, Bases rows, the chat tools' queries
+(cd ../vertex && bun install --frozen-lockfile && cd packages/vertex-plugin && bun run build)
+bun install --frozen-lockfile
+bun test            # task files, pending edits vs. completion, notes, dates, agenda, alerts, Bases and chat queries
 bun run typecheck
 bun run build       # dist/ (with this README) and plugin.zip
 ```
 
 Install `dist/` in Vertex (Settings → Plugins → Install… ▾ → From a folder) and run `bunx vite build --watch`.
+
+`companion@1?` is optional. Tasks registers its list when a compatible provider appears and removes it when the
+session or provider goes away. Without one, including when only a different major is available, the agenda and
+alerts still work. A due alert calls `nudge`; the provider's `onNudge` listeners can observe it, not veto it.
+
+For tag releases, set `VERTEX_SDK_REVISION` and `FURBALL_API_REVISION` to the reviewed full commit SHAs of
+Vertex and Furball. For private repositories, set `VERTEX_DEPENDENCIES_TOKEN` to a read-only token for both.

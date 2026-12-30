@@ -8,19 +8,21 @@
  * written to its own file.
  */
 import {useOverlay, useToast} from '@nuxt/ui/composables'
-import {type FieldOption, type List, resolveFields, stringify, type Task, type TaskDocument, TasksFormatError, validate, type View} from '@type32/tasks'
+import {type FieldOption, type List, resolveFields, type Task, type TaskDocument, TasksFormatError, type View} from '@type32/tasks'
 import {type CalendarItem, detachOccurrence, moveTask, type Patch, type Shift, shiftTask, TaskBoard, TaskCalendar, TaskList, TaskTimeline, withOption} from '@type32/tasks-ui-components'
 import type {SessionContext} from '@type32/vertex-plugin'
-import {type Component, computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch} from 'vue'
+import {type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch} from 'vue'
 import {context, labels, newNames, t, timeZone, weekStartsOn} from './context'
-import {read, type RecordOf, withRecord} from './document'
+import {type RecordOf, withRecord} from './document'
 import OccurrenceModal from './OccurrenceModal.vue'
+import {taskBuffer} from './taskBuffer'
 import TaskNotes from './TaskNotes.vue'
 import ViewBar from './ViewBar.vue'
 import {focusRequest, openTask, type WorkspaceTask, workspaceTasks} from './workspace'
 
-const content = defineModel<string>({default: ''})
+const emit = defineEmits<{'update:modelValue': [text: string]}>()
 const props = defineProps<{
+    modelValue?: string
     /** The file's uuid. */
     fileId: string
     /** Where its tasks' notes resolve links from. */
@@ -33,46 +35,33 @@ const ctx = context()
 const toast = useToast()
 const now = () => new Date().toISOString()
 
-// Text ↔ document. `written` is the last text this produced, so its own saves aren't read back.
-let written = content.value
-const state = shallowRef(read(content.value, newNames(), now()))
+// Emit directly, including when a replacement cancels an edit and restores the model's existing value.
+const buffer = taskBuffer(props.modelValue ?? '', newNames(), text => emit('update:modelValue', text))
+const {state} = buffer
 const doc = computed(() => ('doc' in state.value ? state.value.doc : undefined))
 const issues = computed(() => ('issues' in state.value ? state.value.issues : []))
 
-let pending: ReturnType<typeof setTimeout> | undefined
-function write() {
-    clearTimeout(pending)
-    pending = undefined
-    if (!doc.value) return
-    written = stringify(doc.value, state.value.format)
-    content.value = written
-}
-if ('created' in state.value && state.value.created) write()
-onBeforeUnmount(() => pending !== undefined && write())
+if (props.bar) onMounted(() => {
+    props.session.documents.registerBuffer(props.fileId, buffer)
+})
+onBeforeUnmount(buffer.flush)
 
-watch(content, (text) => {
-    if (text === written) return
-    written = text
-    clearTimeout(pending)
-    pending = undefined
-    state.value = read(text, newNames(), now())
+watch(() => props.modelValue, (text) => {
+    if (buffer.receive(text ?? '')) refuse(new Error(t('conflict', {path: props.notePath})))
 })
 
 function refuse(error: unknown) {
-    if (!(error instanceof TasksFormatError)) throw error
-    toast.add({title: t('refused'), description: error.message, color: 'error', icon: 'i-lucide-circle-alert'})
+    const title = t(error instanceof TasksFormatError ? 'refused' : 'editFailed')
+    toast.add({title, description: error instanceof Error ? error.message : String(error), color: 'error', icon: 'i-lucide-circle-alert'})
 }
 
-/** An edit: the document checked whole, then kept and written after a pause; one that would break it is refused. */
 function commit(next: TaskDocument) {
     try {
-        validate(next)
+        buffer.commit(next)
     } catch (error) {
-        return refuse(error)
+        if (!(error instanceof TasksFormatError)) throw error
+        refuse(error)
     }
-    state.value = {doc: next, format: state.value.format, created: false}
-    clearTimeout(pending)
-    pending = setTimeout(write, 300)
 }
 
 const fields = computed(() => resolveFields(doc.value ?? {}))
@@ -93,7 +82,20 @@ const outsideByKey = computed(() => new Map(outside.value.map(e => [e.key, e])))
 const shown = computed(() => (doc.value && outside.value.length
     ? {...doc.value, tasks: [...doc.value.tasks, ...outside.value.map(e => ({...e.task, id: e.key}))]}
     : doc.value))
-const changeOutside = (entry: WorkspaceTask, patch: Patch<Task>) => workspaceTasks(props.session).change(entry, patch).catch(refuse)
+function changeOutside(entry: WorkspaceTask, patch: Patch<Task>) {
+    return workspaceTasks(props.session).change(entry, ({task}) => {
+        // The calendar sends the entire field map, even for a change to a single field.
+        if (!('values' in patch)) return patch
+        const values = {...task.values}
+        for (const key of new Set([...Object.keys(entry.task.values ?? {}), ...Object.keys(patch.values ?? {})])) {
+            const value = patch.values?.[key]
+            if (JSON.stringify(entry.task.values?.[key]) === JSON.stringify(value)) continue
+            if (value === undefined) delete values[key]
+            else values[key] = value
+        }
+        return {...patch, values}
+    }).catch(refuse)
+}
 
 /** A record changed, or added (`added`) when the document doesn't have it: the fallback List once its options change. */
 function edit<C extends 'tasks' | 'lists' | 'views'>(collection: C, id: string, patch: Patch<RecordOf<C>>, added?: RecordOf<C>) {

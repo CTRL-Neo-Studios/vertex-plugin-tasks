@@ -11,3 +11,7 @@ export type Prompt =
     | { kind: 'notice', title: string, description?: string, error?: boolean, open?: string }
 
 export const prompt = shallowRef<Prompt>()
+
+export function notice(title: string, error: unknown) {
+    prompt.value = {kind: 'notice', title, description: error instanceof Error ? error.message : String(error), error: true}
+}

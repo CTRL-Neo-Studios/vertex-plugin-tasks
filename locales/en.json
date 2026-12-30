@@ -10,6 +10,8 @@
         "list": "Inbox"
       },
       "refused": "That change would break the file",
+      "editFailed": "Couldn't save the task change",
+      "conflict": "{path} changed. Check the current task and try again.",
       "makeTask": "Make this note a task",
       "commands": {
         "showPanel": "Show Tasks panel",

@@ -1,10 +1,10 @@
 import {today as todayIn} from '@internationalized/date'
 import {formatTime} from '@type32/tasks-ui-components'
+import type {FurballApi} from '@type32/vertex-furball-api'
 import type {PluginContext, SessionContext} from '@type32/vertex-plugin'
 import {computed, onScopeDispose} from 'vue'
 import {agenda} from './agenda'
 import {type Config, t, timeZone} from './context'
-import type {FurballApi} from './furball-api'
 import {completeEntry, openTask, workspaceTasks} from './workspace'
 
 /**

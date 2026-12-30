@@ -1,14 +1,14 @@
 {
   "id": "tasks",
   "name": "Tasks",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Todos, events and timelines in .task files: a list of reminders, a board, a calendar and a timeline.",
   "icon": "i-lucide-list-checks",
   "author": "CTRL Neo Studios",
   "repository": "https://github.com/CTRL-Neo-Studios/vertex-plugin-tasks",
   "apiVersion": 1,
-  "minAppVersion": "1.0.0-beta.1",
-  "requires": ["bases?", "chat?", "furball?"],
+  "minAppVersion": "1.0.0-beta.2",
+  "requires": ["bases?", "chat?", "companion@1?"],
   "permissions": ["notifications"],
   "ownWindows": [{"id": "list", "width": 360, "height": 560, "minWidth": 280, "minHeight": 300}],
   "config": {

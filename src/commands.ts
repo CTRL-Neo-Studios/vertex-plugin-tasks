@@ -4,14 +4,12 @@ import {dayOf, formatTime} from '@type32/tasks-ui-components'
 import type {PluginContext, SessionContext} from '@type32/vertex-plugin'
 import {type Config, newNames, t, timeZone} from './context'
 import {read, sniff} from './document'
-import {prompt} from './prompts'
+import {notice, prompt} from './prompts'
 import {makeNoteTask, openTask, workspaceTasks} from './workspace'
 import {openTasksWindow} from './tasksWindow'
 
 const ICS = [{name: 'iCalendar', extensions: ['ics']}]
 const now = () => new Date().toISOString()
-const notice = (title: string, error: unknown) =>
-    (prompt.value = {kind: 'notice', title, description: error instanceof Error ? error.message : String(error), error: true})
 
 /** The shown tab's file, when it's one of the workspace's. */
 function shownFile(session: SessionContext | undefined) {
@@ -44,7 +42,12 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
         icon: 'i-lucide-app-window',
         palette: true,
         enabled: () => !!current()?.session.workspaceSession,
-        run: () => openTasksWindow(ctx, current()!).catch(error => notice(t('commands.openWindow'), error)),
+        run: () => {
+            const session = current()
+            if (session) return openTasksWindow(ctx, session).catch(error => {
+                if (current() === session) notice(t('commands.openWindow'), error)
+            })
+        },
     })
     ctx.commands.register({
         id: 'new-task',
@@ -52,7 +55,9 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
         icon: 'i-lucide-plus',
         palette: true,
         enabled: () => !!current(),
-        run: () => (prompt.value = {kind: 'newTask'}),
+        run: () => {
+            if (current()) prompt.value = {kind: 'newTask'}
+        },
     })
     ctx.commands.register({
         id: 'make-task',
@@ -61,8 +66,10 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
         palette: true,
         enabled: () => !!shownPlainNote(),
         run: () => {
-            const file = shownPlainNote()
-            if (file) void makeNoteTask(current()!, file, t('makeTask')).catch(e => notice(t('makeTask'), e))
+            const session = current(), file = shownPlainNote()
+            if (session && file) void makeNoteTask(session, file, t('makeTask')).catch(e => {
+                if (current() === session) notice(t('makeTask'), e)
+            })
         },
     })
 
@@ -79,17 +86,18 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
             if (!session || !file) return
             try {
                 const path = await ctx.dialogs.open({title: t('commands.import'), filters: ICS})
-                if (!path) return
+                if (!path || current() !== session) return
                 const imported = fromICS(await ctx.dialogs.readText(path))
-                const text = await session.files.vault().read(file.relativePath)
-                const format = sniff(text)
-                const before = read(text, newNames(), now())
+                if (current() !== session) return
+                const snapshot = await session.documents.read(file.uuid)
+                if (current() !== session) return
+                const before = read(snapshot.text, newNames(), now())
                 if (!('doc' in before)) throw new TasksFormatError(before.issues)
                 const {document} = merge(before.doc, imported.document)
-                await session.files.edit([{uuid: file.uuid, text: stringify(document, format)}], t('commands.import'))
-                prompt.value = {kind: 'imported', file: file.fileName, count: imported.document.tasks.length, dropped: imported.dropped}
+                await session.documents.apply([{snapshot, text: stringify(document, before.format)}], t('commands.import'))
+                if (current() === session) prompt.value = {kind: 'imported', file: file.fileName, count: imported.document.tasks.length, dropped: imported.dropped}
             } catch (error) {
-                notice(t('commands.importFailed'), error)
+                if (current() === session) notice(t('commands.importFailed'), error)
             }
         },
     })
@@ -104,15 +112,16 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
             const session = current(), file = shownTaskFile()
             if (!session || !file) return
             try {
-                const text = await session.files.vault().read(file.relativePath)
+                const {text} = await session.documents.read(file.uuid)
+                if (current() !== session) return
                 const ics = toICS(parse(text, sniff(text)))
                 const name = file.fileName.replace(/\.task$/i, '')
                 const path = await ctx.dialogs.save({title: t('commands.export'), defaultPath: `${name}.ics`, filters: ICS})
-                if (!path) return
+                if (!path || current() !== session) return
                 await ctx.dialogs.writeText(path, ics)
-                prompt.value = {kind: 'notice', title: t('commands.exported', {path})}
+                if (current() === session) prompt.value = {kind: 'notice', title: t('commands.exported', {path})}
             } catch (error) {
-                notice(t('commands.exportFailed'), error)
+                if (current() === session) notice(t('commands.exportFailed'), error)
             }
         },
     })
@@ -141,7 +150,9 @@ export function registerCommands(ctx: PluginContext<Config>, current: () => Sess
                         label: e.task.title,
                         description: [when && formatTime(when, ctx.i18n.locale, today), isOverdue(e.task, e.fields, {timeZone: zone}) && t('panel.overdue'), source].filter(Boolean).join(' · '),
                         icon: e.note ? 'i-lucide-file-text' : 'i-lucide-circle',
-                        onSelect: () => openTask(session, e),
+                        onSelect: () => {
+                            if (current() === session) openTask(session, e)
+                        },
                     }
                 })
         },

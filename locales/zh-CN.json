@@ -10,6 +10,8 @@
         "list": "收件箱"
       },
       "refused": "这项更改会破坏文件",
+      "editFailed": "无法保存任务更改",
+      "conflict": "{path} 已更改。请检查当前任务后重试。",
       "makeTask": "将此笔记设为任务",
       "commands": {
         "showPanel": "显示任务面板",

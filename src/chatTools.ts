@@ -93,9 +93,8 @@ export function registerChatTools(ctx: PluginContext<Config>, chat: ChatApi) {
         },
         execute: async (input, {session}) => {
             const {store, entry} = entryFor(session, input as UpdateInput)
-            const patch = updatePatch(entry, input as UpdateInput, new Date().toISOString())
-            if (Object.keys(patch).length === 0) return {unchanged: true}
-            await store.change(entry, patch)
+            const changed = await store.change(entry, (current, now) => updatePatch(current, input as UpdateInput, now))
+            if (!changed) return {unchanged: true}
             return {updated: {file: entry.path, id: entry.task.id}}
         },
     })
@@ -118,8 +117,9 @@ export function registerChatTools(ctx: PluginContext<Config>, chat: ChatApi) {
         },
         execute: async (input, {session}) => {
             const {store, entry} = entryFor(session, input as { file: string, id: string })
-            await store.remove(entry)
-            return {deleted: {file: entry.path, id: entry.task.id, title: entry.task.title}}
+            const removed = await store.remove(entry)
+            if (!removed) return {unchanged: true}
+            return {deleted: {file: entry.path, id: removed.id, title: removed.title}}
         },
     })
 }

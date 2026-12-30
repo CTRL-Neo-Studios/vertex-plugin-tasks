@@ -13,7 +13,8 @@
     "@type32/tasks-ui-components": "^0.4.1"
   },
   "devDependencies": {
-    "@type32/vertex-plugin": "^1.6.1",
+    "@type32/vertex-furball-api": "file:../vertex-plugin-furball/api",
+    "@type32/vertex-plugin": "file:../vertex/packages/vertex-plugin",
     "@types/bun": "^1.3.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "typescript": "^6.0.3",

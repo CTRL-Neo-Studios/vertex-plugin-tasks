@@ -3,7 +3,7 @@ import {type Fields, isOpen, isOverdue, type Task} from '@type32/tasks'
 import {dayOf} from '@type32/tasks-ui-components'
 
 /** A row of the agenda: plain JSON, so a plugin window can be sent it. */
-export interface AgendaRow {
+export type AgendaRow = {
     key: string
     title: string
     /** The time it's listed by: its Due, else its Do (the task's own wall clock). */
@@ -13,7 +13,7 @@ export interface AgendaRow {
     source: string
 }
 
-export interface AgendaGroup {
+export type AgendaGroup = {
     id: 'overdue' | 'today' | 'upcoming'
     rows: AgendaRow[]
 }

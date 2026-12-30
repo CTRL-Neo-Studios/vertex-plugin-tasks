@@ -36,15 +36,22 @@ const inbox = computed(() => {
     const path = inboxPath()
     return {path, file: props.session.index.files().find(f => !f.isFolder && f.relativePath === path)}
 })
-watch([() => props.kind === 'add' && JSON.stringify(props.input), () => inbox.value.file?.modifiedTime], async ([asked]) => {
+watch([
+    () => props.kind === 'add' && JSON.stringify(props.input),
+    () => inbox.value.path,
+    () => inbox.value.file && props.session.index.revision(inbox.value.file.uuid),
+], async ([asked], _, onCleanup) => {
     if (!asked) return
+    let stale = false
+    onCleanup(() => { stale = true })
     const {path, file} = inbox.value
     try {
-        const text = file ? await props.session.files.vault().read(path) : ''
+        const text = file ? (await props.session.documents.read(file.uuid)).text : ''
+        if (stale) return
         const made = withNewTask(text, addedFields(props.input as AddInput), newNames(), new Date().toISOString())
         added.value = {file: path, after: made.task, fields: made.fields, list: made.list}
     } catch (e) {
-        added.value = {file: path, error: message(e)}
+        if (!stale) added.value = {file: path, error: message(e)}
     }
 }, {immediate: true})
 

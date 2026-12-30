@@ -11,6 +11,7 @@ import type {BaseViewProps} from '@type32/vertex-plugin'
 import {computed} from 'vue'
 import {fromMs, noteKey, propertyWrites, rowTask, TIME_KEYS, type BaseKeys, toLocalTime} from './baseRows'
 import {context, labels, t, timeZone, weekStartsOn} from './context'
+import {notice} from './prompts'
 import {setNoteProperties} from './workspace'
 
 const props = defineProps<BaseViewProps>()
@@ -52,6 +53,7 @@ const view = computed((): View => ({
 
 const change = (path: string, patch: TaskPatch) =>
     setNoteProperties(session, path, propertyWrites(patch, keys.value), t('bases.moved', {name: path}))
+        .catch(error => notice(t('editFailed'), error))
 function open(path: string) {
     const file = session.index.byPath(`${session.session.rootPath}/${path}`)
     if (file) session.tabs.open(file.uuid)
