@@ -13,7 +13,7 @@ const today = computed(() => todayIn(timeZone.value))
 </script>
 
 <template>
-  <div class="tw:flex tw:flex-col tw:gap-3 tw:p-2" data-tasks-panel>
+  <div class="tw:flex tw:flex-col tw:gap-3 tw:p-2" data-tasks-panel data-flow>
     <p v-if="groups.length === 0" class="tw:px-2 tw:py-6 tw:text-center tw:text-sm tw:text-muted">{{ t('panel.empty') }}</p>
     <section v-for="group in groups" :key="group.id" :data-group="group.id">
       <h3 class="tw:flex tw:items-center tw:gap-1.5 tw:px-2 tw:pb-1 tw:text-xs tw:font-semibold tw:uppercase tw:tracking-wide" :class="group.id === 'overdue' ? 'tw:text-error' : 'tw:text-muted'">

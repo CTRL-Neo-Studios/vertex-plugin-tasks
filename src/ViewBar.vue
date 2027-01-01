@@ -50,14 +50,16 @@ const unset = (value: string) => (value === NONE ? undefined : value)
 </script>
 
 <template>
-  <div class="tw:flex tw:items-center tw:gap-1 tw:border-b tw:border-default tw:px-3 tw:py-1.5">
+  <div class="tw:flex tw:items-center tw:gap-1 tw:border-b tw:border-default tw:px-3 tw:py-1.5" data-flow data-marks>
     <UButton
       v-for="view in views"
       :key="view.id"
       :icon="iconOf(view.type)"
       :label="view.title"
       size="sm"
-      :variant="view.id === active.id ? 'soft' : 'ghost'"
+      variant="ghost"
+      class="sliding-mark tw:aria-pressed:before:bg-primary/10"
+      :aria-pressed="view.id === active.id"
       :color="view.id === active.id ? 'primary' : 'neutral'"
       @click="emit('select', view.id)"
     />

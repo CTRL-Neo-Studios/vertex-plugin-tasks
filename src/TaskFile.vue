@@ -73,6 +73,10 @@ const views = computed(() => {
 })
 const activeId = ref<string>()
 const active = computed(() => views.value.find(v => v.id === activeId.value) ?? views.value[0]!)
+/** A view comes in from where its tab is. */
+const from = ref<'left' | 'right'>('right')
+const indexOf = (id: string) => views.value.findIndex(v => v.id === id)
+watch(() => active.value.id, (now, was) => (from.value = indexOf(now) < indexOf(was) ? 'left' : 'right'), {flush: 'sync'})
 
 // The workspace's tasks, on a calendar set to show them: drawn under keys of their own, each edit written to its file.
 const outside = computed(() => (active.value.type === 'calendar' && active.value.workspaceTasks === true
@@ -160,7 +164,7 @@ watch(focusRequest, async (request) => {
       </li>
     </ul>
   </div>
-  <div v-else class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
+  <div v-else class="tw:flex tw:h-full tw:min-h-0 tw:flex-col" data-flow :data-flow-from="from">
     <ViewBar
       v-if="bar"
       :views="views"

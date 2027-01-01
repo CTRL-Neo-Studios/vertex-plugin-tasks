@@ -10,7 +10,7 @@
   "dependencies": {
     "@internationalized/date": "^3.12.4",
     "@type32/tasks": "^0.3.0",
-    "@type32/tasks-ui-components": "^0.4.1"
+    "@type32/tasks-ui-components": "^0.4.2"
   },
   "devDependencies": {
     "@type32/vertex-furball-api": "file:../vertex-plugin-furball/api",

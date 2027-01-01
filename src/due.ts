@@ -1,4 +1,4 @@
-import {parseDateTime, today, toZoned} from '@internationalized/date'
+import {fromDate, parseDateTime, toCalendarDate, toZoned} from '@internationalized/date'
 import {type Fields, isOpen, occurrences, type Task} from '@type32/tasks'
 
 /** How late an alert may still come: a window opened 10 minutes after a due time still says so, not a day after. */
@@ -18,7 +18,7 @@ export interface Due<T> {
  * the task's `timeZone`'s, a floating one the viewer's (`zone`).
  */
 export function dueNow<T extends { task: Task, fields: Fields }>(entries: readonly T[], now: Date, sent: ReadonlySet<string>, zone: string): Due<T>[] {
-    const day = today(zone)
+    const day = toCalendarDate(fromDate(now, zone))
     const window = {from: day.subtract({days: 1}).toString(), to: day.add({days: 2}).toString(), timeZone: zone}
     const out: Due<T>[] = []
     for (const entry of entries) {
